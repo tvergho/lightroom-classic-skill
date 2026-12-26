@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 420" width="1440" height="420" role="img" aria-labelledby="title desc">
-  <title id="title">Lightroom Classic · A Codex skill</title>
+  <title id="title">Lightroom Classic · An agent skill</title>
   <desc id="desc">Three illustrations of a mountain lake show the same composition at minus one, zero and plus one EV.</desc>
   <defs>
     <linearGradient id="paper" x2="1" y2=".35">
@@ -44,7 +44,7 @@
       <circle r="22"/>
       <path d="M-6-10H19M6-10l13 22M12 0 0 22M6 10h-25M-6 10l-13-22M-12 0 0-22"/>
     </g>
-    <text x="122" y="108" fill="#8ae1d1" font-family="Menlo, monospace" font-size="21" letter-spacing="4">CODEX SKILL</text>
+    <text x="122" y="108" fill="#8ae1d1" font-family="Menlo, monospace" font-size="21" letter-spacing="4">AGENT SKILL</text>
     <text x="55" y="201" fill="#f6f6ef" font-size="71" font-weight="bold" letter-spacing="-2.8">Lightroom Classic</text>
     <text x="60" y="259" fill="#c4d0da" font-size="30">Stage RAW edits. Verify the renders.</text>
     <g transform="translate(62 322)">

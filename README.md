@@ -1,43 +1,63 @@
-![Lightroom Classic for Codex. Illustration of a single lake scene at −1, 0 and +1 EV.](docs/cover.svg)
+![Lightroom Classic. Illustration of a single lake scene at −1, 0 and +1 EV.](docs/cover.svg)
 
 [![Offline checks](https://github.com/tvergho/lightroom-classic-skill/actions/workflows/checks.yml/badge.svg)](https://github.com/tvergho/lightroom-classic-skill/actions/workflows/checks.yml)
-[**Download the skill**](https://github.com/tvergho/lightroom-classic-skill/releases/latest/download/lightroom-classic.zip) · [Batch guide](lightroom-classic/references/batch.md) · [Desktop controls](lightroom-classic/references/desktop.md) · [Verification](lightroom-classic/references/verify.md)
+[**Install**](#install) · [Download main](https://github.com/tvergho/lightroom-classic-skill/archive/refs/heads/main.zip) · [Batch guide](lightroom-classic/references/batch.md) · [Desktop controls](lightroom-classic/references/desktop.md) · [Verification](lightroom-classic/references/verify.md)
 
-# Lightroom Classic for Codex
+# Lightroom Classic for Codex, Claude Code and Antigravity
 
-Give Codex one RAW file and ask for three exposures. The skill stages separate copies with XMP edits, guides the export through Adobe Lightroom Classic, then checks the TIFFs against the settings you requested.
+Give your agent one RAW file and ask for three exposures. The skill stages separate copies with XMP edits, guides the export through Adobe Lightroom Classic, then checks the TIFFs against the settings you requested.
 
-> Use $lightroom-classic to make −1, 0 and +1 EV versions of sample.RAF in my test catalog. Leave the original alone. Export sRGB TIFFs and flag any two that have identical pixels.
+> Use the Lightroom Classic skill to make −1, 0 and +1 EV versions of sample.RAF in my test catalog. Leave the original alone. Export sRGB TIFFs and flag any two that have identical pixels.
 
 A profile can show the right name in Develop and still produce an unexpected render. The verifier checks both the embedded settings and the decoded pixels. It can flag a missing look, an exposure mismatch or two variants that came out identical.
 
 ## Install
 
-**With Codex** — ask it to install the skill from this repository.
+### Project setup
+
+[Download and extract the repository ZIP](https://github.com/tvergho/lightroom-classic-skill/archive/refs/heads/main.zip) or use a checkout of `main`. Copy the entire [`lightroom-classic` folder](lightroom-classic) into the project you open with your agent. Create the parent directories as needed. Codex and Antigravity can share one copy.
+
+| Client | Installed file from the project root | Invoke in chat |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/lightroom-classic/SKILL.md` | `/lightroom-classic` |
+| [Antigravity CLI](https://antigravity.google/docs/skills/) | `.agents/skills/lightroom-classic/SKILL.md` | `/lightroom-classic` |
+| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/lightroom-classic/SKILL.md` | `$lightroom-classic` |
+
+Start a fresh session at the project root. In an existing Antigravity CLI session you can run `/skills reload`. Try this prompt to check which copy your agent found.
+
+> Use the Lightroom Classic skill. Show me which SKILL.md you loaded, then run its offline self-test. Tell me whether the TIFF checks ran. Do not open Lightroom.
+
+If the skill doesn't appear, ask your agent to read the exact path in the table. Check that `scripts/`, `assets/`, `references/` and `agents/` sit beside `SKILL.md`.
+
+### Other ways to install
+
+**Codex installer.** Ask Codex to install directly from this repository.
 
 ```text
 Use $skill-installer to install https://github.com/tvergho/lightroom-classic-skill/tree/main/lightroom-classic
 ```
 
-**By hand** — unpack [lightroom-classic.zip](https://github.com/tvergho/lightroom-classic-skill/releases/latest/download/lightroom-classic.zip) into your [Codex skills directory](https://developers.openai.com/codex/skills/). The archive already includes the `lightroom-classic` folder.
+**Tagged release.** The [latest release ZIP](https://github.com/tvergho/lightroom-classic-skill/releases/latest/download/lightroom-classic.zip) contains the `lightroom-classic` folder ready to extract into a skills directory. Releases can lag behind the commands documented here. Use `main` for the current workflow.
+
+To make the skill available in all Codex projects, extract the release ZIP into your user skills directory.
 
 | Platform | Expected file after extraction |
 | --- | --- |
 | macOS | `~/.agents/skills/lightroom-classic/SKILL.md` |
 | Windows | `%USERPROFILE%\.agents\skills\lightroom-classic\SKILL.md` |
 
-If the skill doesn't appear, restart Codex. Use Python 3.10+ for the command-line helpers. Install Pillow with LittleCMS support for TIFF checks. The optional Lua plug-in is a separate install.
-
 ### Try it without Lightroom
 
-From the installed `lightroom-classic` folder, run the offline self-test. On Windows, replace `python` with `py -3` if needed.
+Use Python 3.10+ in the same environment your agent uses. TIFF checks require Pillow with LittleCMS support. From the installed `lightroom-classic` folder, run the following commands. On Windows, replace `python` with `py -3` if needed.
 
 ```sh
 python -m pip install Pillow
 python -B scripts/selftest.py
 ```
 
-The test uses synthetic data in a temporary directory. It checks that a dry run writes nothing, staged copies stay isolated, an altered file is detected and the TIFF comparison gives the expected result.
+The self-test uses synthetic files in a temporary directory. Look for `TIFF checks passed`. If it says `TIFF tests skipped`, check Pillow and LittleCMS in that Python environment.
+
+**For live exports**, the agent needs permission and tools to control Lightroom Classic on your desktop. You can also handle import and export yourself. The [optional Lua plug-in](lightroom-classic/references/batch.md#import-and-render) is installed separately through Lightroom's Plug-in Manager.
 
 ## From one RAW to three TIFFs
 
@@ -70,12 +90,12 @@ An interrupted export can return a nonzero exit with a partial audit on stdout. 
 
 | Component | Role |
 | --- | --- |
-| [Codex skill](lightroom-classic/SKILL.md) | Chooses a workflow for inspection, editing or batch comparisons. Desktop interaction requires a computer-use tool with access to the app. |
+| [Agent skill](lightroom-classic/SKILL.md) | Guides inspection, editing and batch comparisons in Codex, Claude Code and Antigravity. |
 | [Python helpers](lightroom-classic/scripts) | Stage copies, check hashes, read the foreground window and compare exports locally. |
 | [Verified Export](lightroom-classic/assets/VerifiedExport.lrplugin) | Adds two manual Library commands to inspect a photo or export a staged selection. Checks the catalog, selection and core settings before export. |
 | Adobe Lightroom Classic | Imports photos and renders the final images on the desktop. Cloud Lightroom and mobile are outside the scope of this skill. |
 
-**Test coverage.** The original verifier was checked against 162 existing Lightroom Classic TIFFs. The public suite uses synthetic files, a simulated Lua SDK and mocked macOS and Win32 calls. New checks still need native verification. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
+**Test coverage.** In separate live tests with Lightroom Classic 16.1 on macOS, Codex, Claude Code and Antigravity each exported and verified three TIFFs from one test RAW using the bundled plug-in. The original verifier was also checked against 162 existing Lightroom Classic TIFFs. The public suite uses synthetic files, a simulated Lua SDK and mocked macOS and Win32 calls. Live Windows testing remains open. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
 
 **Privacy.** The bundled scripts and plug-in run locally. The export includes metadata, and the selection plan contains the catalog path. Keep these files out of public issues and repositories. For a bug report, share the OS, Lightroom version, failing step and a redacted error.
 
