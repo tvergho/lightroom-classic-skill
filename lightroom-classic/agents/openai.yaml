@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lightroom Classic"
+  short_description: "Stage RAW edits and verify Lightroom Classic exports"
+  default_prompt: "Use $lightroom-classic to prepare an isolated RAW edit and verify a Lightroom Classic test export."

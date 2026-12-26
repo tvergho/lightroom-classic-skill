@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 420" width="1440" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">Lightroom Classic · A Codex skill</title>
+  <desc id="desc">Three illustrations of a mountain lake show the same composition at minus one, zero and plus one EV.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".35">
+      <stop stop-color="#101c29"/><stop offset="1" stop-color="#0b131d"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".2" y2="1">
+      <stop stop-color="#4787a0"/><stop offset=".46" stop-color="#a9c5ba"/>
+      <stop offset=".68" stop-color="#f5c790"/><stop offset="1" stop-color="#e4845c"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#e8ac75"/><stop offset=".4" stop-color="#8ca9a4"/><stop offset="1" stop-color="#345f71"/>
+    </linearGradient>
+    <g id="frame">
+      <path fill="url(#sky)" d="M0 0h202v182H0z"/>
+      <circle cx="133" cy="94" r="29" fill="#ffedb6"/>
+      <path fill="#c68068" d="m0 140 46-44 15 13 11-6 18 15 14-14 29 23 12-8 19 10 38-23v97H0z"/>
+      <path fill="#95585b" d="m0 79 15 12 9-3 37 39 15 3 40 35 40-18 46-36v97H0z"/>
+      <path fill="#4b4d60" d="m0 113 35 15 15 13 36 14 20 13 32-18 17-4 47-47v102H0z"/>
+      <path fill="#263c50" d="m0 130 26 19 32 7 30 14 39 6 29-20 19-4 27-22v67H0z"/>
+      <path fill="url(#lake)" d="M0 182h202v94H0z"/>
+      <path fill="#374858" opacity=".55" d="m0 182 49 20 76-20 42 11 35 15v-26z"/>
+      <path fill="#fada9d" d="m132 183 4 1 7 1-13 1-6-1zm-12 6 21-1 10 2-17 1zm4 5 18-1 9 2-35 1zm-14 7 27-2 22 2-39 2zm11 7 15-1 19 1-23 2zm-18 9 34-3 21 1-32 3zm20 6 21-2 24 1-13 2z"/>
+      <path fill="#172f40" d="m0 155 17 8 18 3 17 8 35 7 9 3-96 5zm202-4-27 19-37 9 64 6z"/>
+      <path d="M20 193h30m14 4h37m-66 14h43m-19 5h28m78-17h24m-128 6h20m23 24h31m-59 8h26m35-4h31m-14 17h30" stroke="#b2cfbe" opacity=".6"/>
+      <path fill="#112b3c" d="m0 232 21 2 10 4 11-1 8 5 24 2 26 9 44 5 58-9v27H0z"/>
+      <g fill="#0d2230">
+        <path id="fir" d="m0 0 3 16-2-1 5 14-3-1 6 14-4-1 7 16-10-4v10h-4V53l-10 4 7-16-4 1 6-14-3 1 5-14-2 1z" transform="translate(18 187)"/>
+        <use xlink:href="#fir" transform="translate(21 43) scale(.84)"/>
+        <use xlink:href="#fir" transform="translate(43 90) scale(.66)"/>
+        <use xlink:href="#fir" transform="translate(177 26) scale(.95)"/>
+        <use xlink:href="#fir" transform="translate(164 82) scale(.71)"/>
+        <path d="m0 240 35 8 6-2 44 15 31 5 37-4 23-9 26-5v28H0z"/>
+      </g>
+    </g>
+    <g id="ticks" stroke="#92aaba" stroke-width="1.6">
+      <path d="M0 0v14m22-14v7m22-7v7m22-7v7m22-7v14m22-14v7m22-7v7m22-7v7m22-7v14"/>
+    </g>
+  </defs>
+  <rect width="1440" height="420" rx="24" fill="url(#paper)"/>
+  <g font-family="Avenir Next, Arial, sans-serif">
+    <g transform="translate(81 100)" fill="none" stroke="#82dccb" stroke-width="3">
+      <circle r="22"/>
+      <path d="M-6-10H19M6-10l13 22M12 0 0 22M6 10h-25M-6 10l-13-22M-12 0 0-22"/>
+    </g>
+    <text x="122" y="108" fill="#8ae1d1" font-family="Menlo, monospace" font-size="21" letter-spacing="4">CODEX SKILL</text>
+    <text x="55" y="201" fill="#f6f6ef" font-size="71" font-weight="bold" letter-spacing="-2.8">Lightroom Classic</text>
+    <text x="60" y="259" fill="#c4d0da" font-size="30">Stage RAW edits. Verify the renders.</text>
+    <g transform="translate(62 322)">
+      <use xlink:href="#ticks"/><use xlink:href="#ticks" x="176"/>
+      <path stroke="#82dccb" stroke-width="4" d="M176-3v23"/>
+      <path fill="#82dccb" d="m170 26 6-6 6 6z"/>
+    </g>
+    <g transform="translate(734 48)">
+      <use xlink:href="#frame"/>
+      <path fill="#001128" opacity=".36" d="M0 0h202v276H0z"/>
+      <use xlink:href="#frame" x="223"/>
+      <use xlink:href="#frame" x="446"/>
+      <path fill="#fff7d5" opacity=".26" d="M446 0h202v276H446z"/>
+      <g font-family="Menlo, monospace" font-size="20" text-anchor="middle" fill="#c4d0da" letter-spacing="1.5">
+        <text x="101" y="315">−1 EV</text>
+        <text x="324" y="315" fill="#8ae1d1">0 EV</text>
+        <text x="547" y="315">+1 EV</text>
+      </g>
+    </g>
+  </g>
+</svg>

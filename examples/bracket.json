@@ -1,0 +1,5 @@
+[
+  { "id": "minus1", "raw": "sample.RAF", "exposure": -1 },
+  { "id": "base",   "raw": "sample.RAF", "exposure":  0 },
+  { "id": "plus1",  "raw": "sample.RAF", "exposure":  1 }
+]
