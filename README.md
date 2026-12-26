@@ -95,7 +95,9 @@ An interrupted export can return a nonzero exit with a partial audit on stdout. 
 | [Verified Export](lightroom-classic/assets/VerifiedExport.lrplugin) | Adds two manual Library commands to inspect a photo or export a staged selection. Checks the catalog, selection and core settings before export. |
 | Adobe Lightroom Classic | Imports photos and renders the final images on the desktop. Cloud Lightroom and mobile are outside the scope of this skill. |
 
-**Test coverage.** In separate live tests with Lightroom Classic 16.1 on macOS, Codex, Claude Code and Antigravity each exported and verified three TIFFs from one test RAW using the bundled plug-in. The original verifier was also checked against 162 existing Lightroom Classic TIFFs. The public suite uses synthetic files, a simulated Lua SDK and mocked macOS and Win32 calls. Live Windows testing remains open. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
+**Test coverage.** In separate live tests with Lightroom Classic 16.1 on macOS, Codex, Claude Code and Antigravity each exported and verified three TIFFs from one test RAW using the bundled plug-in. The original verifier was also checked against 162 existing Lightroom Classic TIFFs.
+
+**Windows CI** tests project installation, file locking, parts of the foreground guard and simulated Lightroom exports on a Windows runner. Live Windows testing remains open. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
 
 **Privacy.** The bundled scripts and plug-in run locally. The export includes metadata, and the selection plan contains the catalog path. Keep these files out of public issues and repositories. For a bug report, share the OS, Lightroom version, failing step and a redacted error.
 
@@ -114,6 +116,10 @@ python -B tests/evaluate.py --split dev
 The suite runs the sample job, exercises both Lua menu commands with macOS and Windows paths and checks failures including focus changes, partial exports and catalog mismatches. No Adobe account or source photos are needed.
 
 The optional [evaluation runner](tests/evaluate.py) creates throwaway jobs and checks actual files, metadata and pixels. Pass `--skill /path/to/lightroom-classic` to compare another version with the same driver. Use `--split held` for separate scenario families or `--split all` for both. The JSON records each contract, timing and failure. A missed contract exits 1. Use `--batch` separately to time preparation and verification of 32 synthetic copies. The timings exclude the simulated renderer.
+
+To reproduce the [installed package checks](tests/installed.py), run `python -B tests/installed.py` in a Git checkout with the test dependencies above. This archives the skill from `HEAD` and tests temporary copies in both project layouts. The bundled Lua commands run against a simulated SDK that writes synthetic TIFFs. The suite checks cancellation, overwrite refusal, a missing export, recovery and pixel comparisons, then runs both evaluation splits.
+
+Windows also requires PowerShell 7 (`pwsh`). It holds one TIFF open exclusively during verification. A separate test uses a real hidden Win32 window and substitutes its handle for foreground selection. The positive path also substitutes the executable name. These checks leave your desktop focus alone. Agent discovery, Adobe rendering and interaction with the actual Windows Lightroom UI are outside CI.
 
 </details>
 
