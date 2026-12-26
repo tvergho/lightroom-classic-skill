@@ -23,7 +23,8 @@ class BatchTest(unittest.TestCase):
         if error:
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(error, result.stderr)
-            return
+            self.assertNotIn("Traceback", result.stderr)
+            return json.loads(result.stdout) if result.stdout else None
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
@@ -88,3 +89,67 @@ class BatchTest(unittest.TestCase):
         (self.run_dir / "selection.tsv").write_bytes(b"changed")
         self.cli("check", self.run_dir, error="selection differs")
         self.assertEqual(self.source.read_bytes(), b"synthetic payload, no camera data")
+
+    def test_render_budget_is_optional_and_positive(self):
+        command = self.stage.copy()
+        command[2] = self.root / "another"
+        base = self.cli(*command)
+        self.assertTrue(base["output_space_excluded"])
+        self.cli(*command, "--render-size", "0", "100", "--write", error="positive")
+        self.assertFalse(command[2].exists())
+        dry = self.cli(*command, "--render-size", "200", "100")
+        self.assertEqual(dry["input_bytes"], base["input_bytes"])
+        self.assertFalse(dry["output_space_excluded"])
+        self.assertEqual(dry["render_bytes"], 3 * 200 * 100 * 3)
+        written = self.cli(*command, "--render-size", "200", "100", "--write")
+        self.assertEqual(written["render_bytes"], dry["render_bytes"])
+
+    def test_invalid_sidecars_stop_before_writes(self):
+        command = self.stage.copy()
+        command[2] = self.root / "another"
+        command[1].write_text(
+            json.dumps([{"id": "one", "raw": "sample.RAF", "xmp": "source.xmp"}]),
+            encoding="utf-8",
+        )
+        for key, value in (("PresetType", "Look"), ("Exposure2012", "1"), ("Tint", "NaN")):
+            with self.subTest(key=key):
+                xml = ET.parse(self.run_dir / "inputs/base.xmp")
+                settings = xml.find(".//{*}Description")
+                if key == "Tint":
+                    settings.set(CRS + key, value)
+                else:
+                    ET.SubElement(settings, CRS + key).text = value
+                xml.write(self.root / "source.xmp")
+                self.cli(*command, "--write", error=key)
+                self.assertFalse(command[2].exists())
+
+    def test_partial_evidence_and_supplement(self):
+        self.render("minus1", 42)
+        self.render("base", 100)
+        first = {p.name: p.read_bytes() for p in self.out.iterdir()}
+        audit = self.cli("verify", self.run_dir, error="missing")
+        self.assertEqual(audit["missing"], ["plus1.tif"])
+        self.assertEqual(audit["verified_metadata"], 2)
+        self.assertEqual(audit["invalid"], {})
+        retry = self.root / "fresh"
+        retry.mkdir()
+        command = ["verify", self.run_dir, "--supplement", retry]
+        self.cli(*command, error="exactly")
+        self.out = retry
+        self.render("plus1", 155)
+        self.assertEqual(self.cli(*command)["verified_metadata"], 3)
+        self.render("base", 115)
+        self.cli(*command, error="exactly")
+        self.assertEqual(
+            first, {p.name: p.read_bytes() for p in (self.run_dir / "renders").iterdir()}
+        )
+
+    def test_bad_exports_do_not_hide_valid_files(self):
+        (self.out / "minus1.tif").write_bytes(b"truncated")
+        self.render("base", 120, source="plus1")
+        self.render("plus1", 170)
+        (self.out / "prior.tif").touch()
+        report = self.cli("verify", self.run_dir, error="invalid")
+        self.assertEqual(report["unexpected"], ["prior.tif"])
+        self.assertEqual(set(report["invalid"]), {"minus1.tif", "base.tif"})
+        self.assertEqual([f["id"] for f in report["files"]], ["plus1"])

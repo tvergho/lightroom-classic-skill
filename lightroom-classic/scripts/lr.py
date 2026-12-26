@@ -75,6 +75,14 @@ def ident(name):
     return name
 
 
+def attributes_only(node, keys):
+    # A child may supply a second, conflicting value or be ignored by .get().
+    for child in node:
+        if child.tag.startswith(CRS):
+            key = child.tag[len(CRS) :]
+            require(key not in keys, "unsupported element-form XMP property: " + key)
+
+
 def settings(xml):
     require(b"<!DOCTYPE" not in xml.upper(), "DTD not accepted")
     root = ET.fromstring(xml)
@@ -85,23 +93,29 @@ def settings(xml):
     ]
     require(len(nodes) == 1, "expected one top-level Camera Raw settings description")
     d = nodes[0]
+    attributes_only(d, CONTROLS + NUMERIC + ("RawFileName", "AlreadyApplied", "PresetType"))
     require(
-        not d.get(CRS + "PresetType") and all(d.get(CRS + k) for k in CONTROLS),
+        CRS + "PresetType" not in d.attrib and all(d.get(CRS + k) for k in CONTROLS),
         "need full develop settings, not a preset or a partial sidecar",
     )
     a = {k: d.get(CRS + k) for k in CONTROLS + NUMERIC if d.get(CRS + k) is not None}
     a["Exposure2012"] = float(a["Exposure2012"])
     require(math.isfinite(a["Exposure2012"]), "invalid exposure")
+    for key in NUMERIC:
+        if key in a:
+            require(math.isfinite(float(a[key])), "invalid " + key)
     look = d.find(CRS + "Look")
     a.update(uuid="-", amount="-", table="-")
     if look is not None:
         child = look.find(RDF + "Description")
         require(child is not None and child.get(CRS + "UUID"), "unsupported look encoding")
+        attributes_only(child, ("UUID", "Amount"))
         a["uuid"] = child.get(CRS + "UUID").upper()
         a["amount"] = float(child.get(CRS + "Amount", "1"))
         require(math.isfinite(a["amount"]), "invalid amount")
         params = child.find(CRS + "Parameters/" + RDF + "Description")
         if params is not None:
+            attributes_only(params, ("RGBTable",))
             a["table"] = params.get(CRS + "RGBTable", "-").upper()
     return root, d, a
 
@@ -128,7 +142,6 @@ def sidecar(row, folder, filename):
         require(
             type(value) is int and -100 <= value <= 100, key + " requires an integer in [-100,100]"
         )
-        require(d.find(CRS + key) is None, "ambiguous XMP property")
         d.set(CRS + key, str(value))
     if "exposure" in row:
         require(type(row["exposure"]) in (float, int), "exposure must be a number")
@@ -140,7 +153,7 @@ def sidecar(row, folder, filename):
     return ET.tostring(root, encoding="utf-8")
 
 
-def plan(spec, catalog, out):
+def plan(spec, catalog, out, frame_bytes=0):
     rows = json.loads(spec.read_text(encoding="utf-8-sig"))
     require(isinstance(rows, list) and rows, "expected a nonempty JSON array")
     require(
@@ -174,7 +187,10 @@ def plan(spec, catalog, out):
         xmp = sidecar(row, spec.parent, filename)
         size += src.stat().st_size + len(xmp)
         jobs.append((row, src, filename, settings(xmp)[2]))
-    require(shutil.disk_usage(out.parent).free > size, "insufficient space for input copies")
+    require(
+        shutil.disk_usage(out.parent).free > size + frame_bytes * len(jobs),
+        "insufficient space for input copies" + (" and renders" if frame_bytes else ""),
+    )
     return jobs, size
 
 
@@ -191,15 +207,24 @@ def stage(args):
     spec = args.spec.resolve(strict=True)
     catalog = args.catalog.resolve(strict=True)
     out = args.run.absolute()
-    jobs, size = plan(spec, catalog, out)
+    dims = getattr(args, "render_size", None)
+    require(
+        dims is None
+        or (
+            isinstance(dims, (list, tuple))
+            and len(dims) == 2
+            and all(type(n) is int and n > 0 for n in dims)
+        ),
+        "render size needs positive integer WIDTH HEIGHT",
+    )
+    frame_bytes = 3 * math.prod(dims) if dims else 0
+    jobs, size = plan(spec, catalog, out, frame_bytes)
+    report = {"photos": len(jobs), "input_bytes": size}
+    if dims:
+        report["render_bytes"] = frame_bytes * len(jobs)
     control = selection(catalog, [(file, a) for _, _, file, a in jobs])
     if not args.write:
-        return {
-            "mode": "dry-run",
-            "photos": len(jobs),
-            "input_bytes": size,
-            "output_space_excluded": True,
-        }
+        return {"mode": "dry-run", **report, "output_space_excluded": not dims}
     out.mkdir(mode=0o700)
     folder = out / "inputs"
     folder.mkdir()
@@ -229,7 +254,7 @@ def stage(args):
         json.dump({"catalog": str(catalog), "jobs": records}, f, indent=2, allow_nan=False)
     with (out / "selection.tsv").open("xb") as f:
         f.write(control)
-    return {"mode": "staged", "photos": len(jobs), "input_bytes": size}
+    return {"mode": "staged", **report}
 
 
 def preflight(run):
@@ -253,7 +278,13 @@ def preflight(run):
                 file.is_file() and not file.is_symlink() and digest(file) == item[key],
                 f"staged file changed: {file.name}",
             )
-        records.append((item, settings(xmp.read_bytes())[2]))
+        root, d, a = settings(xmp.read_bytes())
+        # Retain the entire sidecar, including crops and masks. Ignore only stage's filename.
+        repeat_hash = item["xmp_hash"]
+        if d.get(CRS + "RawFileName") == name:
+            del d.attrib[CRS + "RawFileName"]
+            repeat_hash = hashlib.sha256(ET.tostring(root, encoding="utf-8")).hexdigest()
+        records.append(({**item, "repeat_hash": repeat_hash}, a))
     require(records and {p.name for p in folder.iterdir()} == expected, "unexpected inputs")
     require(
         selection(manifest["catalog"], [(i["file"], a) for i, a in records])
@@ -280,8 +311,11 @@ def inspect_tiff(path, item, a):
         )
         check(im.info.get("icc_profile"), "missing ICC profile")
         icc = ImageCms.ImageCmsProfile(io.BytesIO(im.info["icc_profile"]))
+        label = ImageCms.getProfileDescription(icc).strip()
         check(
-            "srgb" in ImageCms.getProfileDescription(icc).lower().replace(" ", ""), "expected sRGB"
+            icc.profile.xcolor_space.strip() == "RGB"
+            and re.match(r"^s\s*rgb(?:$|[\s_-])", label, re.I),
+            "expected sRGB",
         )
         exif = im.getexif()
         check("lightroom classic" in str(exif.get(305, "")).lower(), "renderer unverified")
@@ -301,29 +335,90 @@ def inspect_tiff(path, item, a):
         h = hashlib.sha256()
         for y in range(0, im.height, 128):
             h.update(im.crop((0, y, im.width, min(y + 128, im.height))).tobytes())
-        return {"id": path.stem, "size": im.size, "rgb": h.hexdigest(), "sha256": digest(path)}
+        return {
+            "id": path.stem,
+            "size": im.size,
+            "rgb": h.hexdigest(),
+            "sha256": digest(path),
+            "icc_sha256": hashlib.sha256(im.info["icc_profile"]).hexdigest(),
+        }
 
 
-def verify(run, records):
-    folder = run / "renders"
+class IncompleteExport(ValueError):
+    def __init__(self, report):
+        self.report = report
+        detail = next(iter(report["invalid"].values()), "")
+        super().__init__("missing, invalid or unexpected exports. " + detail)
+
+
+def verify(run, records, supplement=None):
+    from PIL import Image, ImageCms
+
     names = {Path(i["file"]).stem + ".tif" for i, _ in records}
-    require(
-        folder.is_dir() and not folder.is_symlink() and {f.name for f in folder.iterdir()} == names,
-        "missing, renamed or unexpected exports",
-    )
+    folder = run / "renders"
+    require(folder.is_dir() and not folder.is_symlink(), "missing or linked renders directory")
+    paths = {file.name: file for file in folder.iterdir()}
+    if supplement is not None:
+        require(supplement.is_dir() and not supplement.is_symlink(), "invalid supplement")
+        additions = {file.name: file for file in supplement.iterdir()}
+        require(
+            additions and additions.keys() == names - paths.keys(),
+            "supplement must contain exactly the missing exports",
+        )
+        paths.update(additions)
+    invalid = {}
     result, seen, warnings = [], {}, []
+    repeats, differing, incomparable = {}, [], []
     for i, a in records:
-        row = inspect_tiff(folder / (Path(i["file"]).stem + ".tif"), i, a)
+        name = Path(i["file"]).stem + ".tif"
+        if name not in paths:
+            continue
+        try:
+            row = inspect_tiff(paths[name], i, a)
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            ET.ParseError,
+            ImageCms.PyCMSError,
+            Image.DecompressionBombError,
+            SyntaxError,
+        ) as exc:
+            invalid[name] = str(exc)
+            continue
         key = (i["raw_hash"], row["size"], row["rgb"])
         if key in seen and a != seen[key][1]:
             warnings.append([seen[key][0], row["id"]])
         seen[key] = row["id"], a
+        # One reference per compatible output group, even when an earlier file differs.
+        group = repeats.setdefault((i["raw_hash"], i.get("repeat_hash", i["xmp_hash"])), {})
+        layout = row["size"], row.pop("icc_sha256")
+        if group and layout not in group:
+            first = next(iter(group.values()))
+            reason = "icc" if first["size"] == row["size"] else "dimensions"
+            incomparable.append({"ids": [first["id"], row["id"]], "reason": reason})
+        reference = group.setdefault(layout, row)
+        if reference["rgb"] != row["rgb"]:
+            differing.append([reference["id"], row["id"]])
         result.append(row)
-    return {
+    report = {
         "verified_metadata": len(result),
         "identical_pixels_different_settings": warnings,
+        "same_settings_different_pixels": differing,
+        "incomparable_repeats": incomparable,
         "files": result,
+        "missing": sorted(names - paths.keys()),
+        "unexpected": sorted(paths.keys() - names),
+        "invalid": invalid,
     }
+    if differing or incomparable:
+        report["repeatability_note"] = (
+            "Repeats match staged RAW and XMP inputs. Live edits and the cause of any "
+            "pixel differences remain unverified."
+        )
+    if invalid or report["missing"] or report["unexpected"]:
+        raise IncompleteExport(report)
+    return report
 
 
 def compare(first, second):
@@ -346,6 +441,8 @@ def compare(first, second):
             ),
             "need upright RGB8 TIFFs",
         )
+        # Pillow checks for a second TIFF directory without decoding the later image.
+        require(not (a.is_animated or b.is_animated), "need single-frame TIFFs")
         hist = [0] * 256
         for y in range(0, a.height, 128):
             rect = (0, y, a.width, min(a.height, y + 128))
@@ -366,8 +463,17 @@ def main():
     s.add_argument("run", type=Path)
     s.add_argument("--catalog", type=Path, required=True)
     s.add_argument("--write", action="store_true")
-    for name in ("check", "verify"):
-        commands.add_parser(name).add_argument("run", type=Path)
+    s.add_argument(
+        "--render-size",
+        type=int,
+        nargs=2,
+        metavar=("WIDTH", "HEIGHT"),
+        help="full export pixels per photo, adds RGB8 render bytes to the space check",
+    )
+    commands.add_parser("check").add_argument("run", type=Path)
+    v = commands.add_parser("verify", help="audit every export, including interrupted runs")
+    v.add_argument("run", type=Path)
+    v.add_argument("--supplement", type=Path, help="separate folder with only missing TIFFs")
     c = commands.add_parser("compare")
     c.add_argument("first", type=Path)
     c.add_argument("second", type=Path)
@@ -379,7 +485,9 @@ def main():
     else:
         records = preflight(args.run)
         result = (
-            verify(args.run, records) if args.command == "verify" else {"checked": len(records)}
+            verify(args.run, records, args.supplement)
+            if args.command == "verify"
+            else {"checked": len(records)}
         )
     print(json.dumps(result, indent=2))
 
@@ -387,5 +495,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except IncompleteExport as exc:
+        print(json.dumps(exc.report, indent=2))
+        sys.exit("Stopped: " + str(exc))
     except (OSError, ValueError, TypeError, KeyError, ET.ParseError, ImportError) as exc:
         sys.exit("Stopped: " + str(exc))

@@ -7,9 +7,9 @@ description: Operate Adobe Lightroom Classic on macOS or Windows through compute
 
 Choose the smallest route that delivers the requested result. Lightroom Classic must render native results. Offline preparation and existing-export checks work without opening Lightroom.
 
-- **Inspect or edit in the app.** Read [desktop controls](references/desktop.md). Use the current selection for a requested in-place edit. Verify the catalog, active photo or copy, selection count and Auto Sync state before making changes. Recheck the affected controls afterward.
+- **Inspect or edit in the app.** Read [desktop controls](references/desktop.md). Match the catalog, folder, filename and copy. Check selection count, Auto Sync and current focus immediately before an edit. Read back the changed controls.
 - **Repeated adjustments, profile comparisons or reproducible renders.** Read [batch workflow](references/batch.md). Use the Python helper to prepare new RAW copies and settings, then use the optional plug-in or native export. Prefer a dedicated unsynced catalog for experiments.
-- **Verify, troubleshoot or compare.** Read [evidence and recovery](references/verify.md). Separate the intended settings, what Lightroom reports, what the export embeds and what changed in the pixels.
+- **Verify, compare or recover an interrupted export.** Read [evidence and recovery](references/verify.md). Run `scripts/lr.py verify RUN` once for a staged batch. It checks inputs too. A failed audit can still identify valid TIFFs and gaps. Separate embedded settings from a measured pixel change.
 
 Resolve bundled paths relative to this file. Use Python 3.10+ for the helpers. Only TIFF verification and comparison require Pillow with LittleCMS. Run `python -B scripts/selftest.py` for an offline installation check. On Windows use `py -3` in place of `python` if appropriate.
 

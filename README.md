@@ -49,16 +49,22 @@ The test uses synthetic data in a temporary directory. It checks that a dry run 
 
    Review the count and copy size. Run the same command with `--write` to create the batch. Every variant gets its own RAW and XMP file. The example starts with Adobe Standard and As Shot white balance. It ignores any existing catalog edits.
 
+   With known export dimensions, pass `--render-size WIDTH HEIGHT` in pixels on both calls to include the RGB8 payload in the disk estimate. Allow extra space for metadata and previews.
+
 2. **Render.** Use **Add** in Classic to import only `trial/inputs`. Confirm that the three exposures are visible. Select the batch and use the [native export settings or optional plug-in](lightroom-classic/references/batch.md#import-and-render) to create `trial/renders`. Keep the original stems and export RGB 8-bit sRGB TIFFs with metadata.
 
-3. **Verify.** Check the whole batch, then compare two aligned renders.
+3. **Verify.** Check the whole batch, then compare two aligned, single-frame TIFFs.
 
    ```sh
    python scripts/lr.py verify /work/trial
    python scripts/lr.py compare /work/trial/renders/base.tif /work/trial/renders/plus1.tif
    ```
 
-   Look for `verified_metadata: 3` and an empty `identical_pixels_different_settings` list in the JSON report. A difference proves that the pixels changed. To judge whether a look matches a particular camera, you still need a reference image.
+   Require a successful exit, `verified_metadata: 3` and an empty `identical_pixels_different_settings` list in the JSON report. A difference proves that the pixels changed. To judge whether a look matches a particular camera, you still need a reference image.
+
+For repeated jobs in a batch, review the [pixel warnings](lightroom-classic/references/verify.md#pixel-warnings) even after a successful exit. They flag changed pixels for matching staged inputs and identify incompatible output sizes or ICC profiles. They cannot confirm the complete edit history or identify what caused a change.
+
+An interrupted export can return a nonzero exit with a partial audit on stdout. Check `missing`, `invalid` and `unexpected`. When only files are missing, [recover into a separate folder](lightroom-classic/references/verify.md#recovery) and use `verify RUN --supplement FOLDER` to check the union without copying or replacing any TIFFs.
 
 ## What runs where
 
@@ -69,7 +75,7 @@ The test uses synthetic data in a temporary directory. It checks that a dry run 
 | [Verified Export](lightroom-classic/assets/VerifiedExport.lrplugin) | Adds two manual Library commands to inspect a photo or export a staged selection. Checks the catalog, selection and core settings before export. |
 | Adobe Lightroom Classic | Imports photos and renders the final images on the desktop. Cloud Lightroom and mobile are outside the scope of this skill. |
 
-**Test coverage.** The verifier was checked against 162 existing Lightroom Classic TIFFs. The public suite uses synthetic files, a simulated Lua SDK and mocked Win32 calls. The new plug-in and live Windows desktop workflow still need testing inside Classic. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
+**Test coverage.** The original verifier was checked against 162 existing Lightroom Classic TIFFs. The public suite uses synthetic files, a simulated Lua SDK and mocked macOS and Win32 calls. New checks still need native verification. Start with the [two-copy smoke test](lightroom-classic/references/batch.md#first-live-run-on-a-new-computer).
 
 **Privacy.** The bundled scripts and plug-in run locally. The export includes metadata, and the selection plan contains the catalog path. Keep these files out of public issues and repositories. For a bug report, share the OS, Lightroom version, failing step and a redacted error.
 
@@ -82,9 +88,12 @@ From the repository root in a Python virtual environment, run
 python -m pip install -r tests/requirements.txt
 python -B lightroom-classic/scripts/selftest.py
 python -B -m unittest discover -s tests -v
+python -B tests/evaluate.py --split dev
 ```
 
 The suite runs the sample job, exercises both Lua menu commands with macOS and Windows paths and checks failures including focus changes, partial exports and catalog mismatches. No Adobe account or source photos are needed.
+
+The optional [evaluation runner](tests/evaluate.py) creates throwaway jobs and checks actual files, metadata and pixels. Pass `--skill /path/to/lightroom-classic` to compare another version with the same driver. Use `--split held` for separate scenario families or `--split all` for both. The JSON records each contract, timing and failure. A missed contract exits 1. Use `--batch` separately to time preparation and verification of 32 synthetic copies. The timings exclude the simulated renderer.
 
 </details>
 
