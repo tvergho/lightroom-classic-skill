@@ -53,7 +53,7 @@ def sha(data):
 
 def snapshot(folder):
     return {
-        str(p.relative_to(folder)): sha(p.read_bytes()) if p.is_file() else None
+        p.relative_to(folder).as_posix(): sha(p.read_bytes()) if p.is_file() else None
         for p in folder.rglob("*")
     }
 

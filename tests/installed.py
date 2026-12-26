@@ -44,7 +44,7 @@ def install(root):
         "scripts/foreground.py",
         "assets/VerifiedExport.lrplugin/Info.lua",
     ):
-        expect(item in expected, "missing package file: " + item)
+        expect(expected.get(item) is not None, "missing package file: " + item)
     for client in (".claude", ".agents"):
         skill = root / "Photo project É 東京" / client / "skills" / NAME
         shutil.copytree(source, skill)
